@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dice roller</title>
-<meta name="claude:search" content="A mobile-friendly virtual dice roller. Tap Roll or the dice to throw one or two six-sided dice, which spin, bounce and flicker through faces before landing and showing just the total. Flat 2D ivory dice on a red felt table, a small line of recent totals, a Show total switch that hides the total and history, and a 1 or 2 dice switch above an extra-large full-width Roll button. Also known as a dice simulator or random die app for board games.">
+<meta name="claude:search" content="A mobile-friendly virtual dice roller. Tap Roll or the dice to throw one or two six-sided dice, which spin, bounce and flicker through faces before landing and showing just the total. Flat 2D ivory dice on a red felt table, each die's number shown beneath it, a small line of recent totals, a Show total switch that hides the total and history, and a 1 or 2 dice switch above an extra-large full-width Roll button. Also known as a dice simulator or random die app for board games.">
 <meta name="theme-color" content="#8e1a20">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -38,12 +38,14 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 <header><h1>Dice roller</h1><label class="sw" for="showTotal">Show total<input type="checkbox" id="showTotal" role="switch" checked></label></header>
 
 <style>
-#table{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(28px,10vw,64px);cursor:pointer;--s:min(34vw,27vh,170px);padding:24px 0 36px}
+#table{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(28px,10vw,64px);cursor:pointer;--s:min(34vw,27vh,170px);padding:16px 0 calc(var(--s)*.2 + 64px)}
 #table.one{--s:min(50vw,34vh,220px)}
 .slot{position:relative;width:var(--s);height:var(--s)}
 .slot[hidden]{display:none}
 .shadow{position:absolute;left:8%;width:84%;bottom:calc(var(--s)*-.16);height:22%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.4),rgba(0,0,0,0))}
 .die{position:absolute;inset:0;border-radius:18%;padding:14%;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));background:linear-gradient(165deg,var(--die) 45%,var(--die2));box-shadow:inset 0 calc(var(--s)*-.045) 0 rgba(120,85,45,.15),0 calc(var(--s)*.025) calc(var(--s)*.05) rgba(0,0,0,.2);transform:rotate(var(--rest,0deg))}
+.num{position:absolute;left:0;right:0;top:calc(100% + var(--s)*.18);text-align:center;font-size:48px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.rolling .num{opacity:.5}
 .pip{width:74%;aspect-ratio:1;place-self:center;border-radius:50%;background:var(--pip)}
 .go .die{animation:roll var(--t,.9s) cubic-bezier(.25,.6,.3,1)}
 .go .shadow{animation:sh var(--t,.9s) cubic-bezier(.25,.6,.3,1)}
@@ -72,7 +74,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px}
 #seg button[aria-pressed=true]{background:var(--ink);color:#8e1a20}
 #roll{width:100%;height:clamp(112px,19vh,160px);border:0;border-radius:30px;background:var(--ink);color:#8e1a20;font-size:clamp(40px,11vw,56px);font-weight:800;letter-spacing:.01em;box-shadow:0 9px 0 rgba(0,0,0,.28);margin-bottom:64px;transition:transform .08s,box-shadow .08s}
 #roll:active{transform:translateY(6px);box-shadow:0 3px 0 rgba(0,0,0,.28)}
-@media (max-height:520px){h1{font-size:24px}#table{padding:12px 0 24px}#total{font-size:48px}#ctl{margin-top:12px;grid-template-columns:auto minmax(0,1fr);align-items:center}#seg button{padding:0 14px}#roll{height:76px;font-size:32px}}
+@media (max-height:520px){h1{font-size:24px}#table{padding:12px 0 calc(var(--s)*.2 + 48px)}.num{font-size:36px}#total{font-size:48px}#ctl{margin-top:12px;grid-template-columns:auto minmax(0,1fr);align-items:center}#seg button{padding:0 14px}#roll{height:76px;font-size:32px}}
 </style>
 <div id="ctl">
 <div id="seg" role="group" aria-label="Number of dice"><button id="n1" type="button" aria-pressed="false">1 die</button><button id="n2" type="button" aria-pressed="true">2 dice</button></div>
@@ -89,8 +91,8 @@ const table=$('table'),rollBtn=$('roll'),total=$('total'),hl=$('hl'),hlab=$('hla
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 let st={n:2,vals:[3,4],hist:[],shown:true,total:true},busy=false;
 
-table.innerHTML=[0,1].map(i=>`<div class="slot" id="s${i}"><div class="shadow"></div><div class="die"></div></div>`).join('');
-const dice=[0,1].map(i=>({slot:$('s'+i),el:$('s'+i).querySelector('.die'),v:0,rest:0}));
+table.innerHTML=[0,1].map(i=>`<div class="slot" id="s${i}"><div class="shadow"></div><div class="die"></div><div class="num"></div></div>`).join('');
+const dice=[0,1].map(i=>({slot:$('s'+i),el:$('s'+i).querySelector('.die'),num:$('s'+i).querySelector('.num'),v:0,rest:0}));
 
 // Fair 1-6 from the browser's crypto RNG (rejection sampling avoids modulo bias)
 const r6=()=>{const a=new Uint32Array(1);do crypto.getRandomValues(a);while(a[0]>=4294967292);return a[0]%6+1};
@@ -102,6 +104,7 @@ function setFace(i,v){
   if(d.v===v)return;
   d.v=v;
   d.el.className='die f'+v;
+  d.num.textContent=v;
   d.el.innerHTML=PIPS[v].map(p=>`<i class="pip" style="grid-area:${Math.ceil(p/3)}/${(p-1)%3+1}"></i>`).join('');
 }
 function setRest(i,deg){
