@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dice roller</title>
+<meta name="claude:search" content="A mobile-friendly virtual dice roller. Tap Roll or the dice to throw one or two six-sided dice, which spin, bounce and flicker through faces before landing and showing just the total. Flat 2D ivory dice on a red felt table, a small line of recent totals, and a 1 or 2 dice switch above an extra-large full-width Roll button. Also known as a dice simulator or random die app for board games.">
+<meta name="theme-color" content="#8e1a20">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--felt:light-dark(#b3262a,#5a1117);--felt2:light-dark(#8e1a20,#3a0a0e);--ink:#fff3e4;--soft:rgba(255,243,228,.85);--die:#fffaf1;--die2:#efe5d3;--pip:#1d1514;--red:#c8302a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 75% at 50% 40%,var(--felt),var(--felt2));background-color:var(--felt2);color:var(--ink);font:16px/1.4 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;overflow-y:auto;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;min-height:420px;max-width:620px;margin:0 auto;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+h1{margin:0;font-size:32px;font-weight:800;line-height:1.05;letter-spacing:-.01em}
+</style>
+<main id="app">
+<h1>Dice roller</h1>
+
+<style>
+#table{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(28px,10vw,64px);cursor:pointer;--s:min(34vw,27vh,170px);padding:24px 0 36px}
+#table.one{--s:min(50vw,34vh,220px)}
+.slot{position:relative;width:var(--s);height:var(--s)}
+.slot[hidden]{display:none}
+.shadow{position:absolute;left:8%;width:84%;bottom:calc(var(--s)*-.16);height:22%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.4),rgba(0,0,0,0))}
+.die{position:absolute;inset:0;border-radius:18%;padding:14%;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));background:linear-gradient(165deg,var(--die) 45%,var(--die2));box-shadow:inset 0 calc(var(--s)*-.045) 0 rgba(120,85,45,.15),0 calc(var(--s)*.025) calc(var(--s)*.05) rgba(0,0,0,.2);transform:rotate(var(--rest,0deg))}
+.pip{width:74%;aspect-ratio:1;place-self:center;border-radius:50%;background:var(--pip)}
+.go .die{animation:roll var(--t,.9s) cubic-bezier(.25,.6,.3,1)}
+.go .shadow{animation:sh var(--t,.9s) cubic-bezier(.25,.6,.3,1)}
+@keyframes roll{0%{transform:rotate(var(--from,0deg))}30%{transform:translateY(-32%) rotate(calc(var(--spin)*.45)) scale(1.08)}60%{transform:translateY(0) rotate(calc(var(--spin)*.85)) scale(.96)}78%{transform:translateY(-6%) rotate(calc(var(--spin)*.96 + var(--rest,0deg))) scale(1.01)}100%{transform:rotate(calc(var(--spin) + var(--rest,0deg)))}}
+@keyframes sh{30%{transform:scale(.62);opacity:.45}60%{transform:scale(1.04);opacity:1}78%{transform:scale(.94)}}
+</style>
+<div id="table" aria-hidden="true"></div>
+
+<style>
+#out{text-align:center}
+#total{font-size:clamp(64px,18vw,96px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;transition:opacity .2s}
+.rolling #total{opacity:.25}
+#hist{display:flex;justify-content:center;align-items:baseline;gap:10px;min-height:22px;margin-top:8px;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden}
+#hist b{font-size:14px;font-weight:500}
+#hl{display:flex;gap:10px;font-weight:700;font-variant-numeric:tabular-nums}
+#hl span:first-child{color:var(--ink)}
+#hl span:nth-child(n+5){opacity:.6}
+</style>
+<section id="out"><div id="total" aria-live="polite">–</div><div id="hist"><b id="hlab" hidden>Recent</b><div id="hl"></div></div></section>
+
+<style>
+#ctl{display:grid;gap:14px;margin-top:20px}
+#seg{display:flex;gap:4px;padding:5px;border-radius:20px;background:rgba(0,0,0,.26)}
+#seg button{flex:1;height:48px;border:0;background:none;border-radius:15px;font-size:17px;font-weight:700;color:var(--soft)}
+#seg button[aria-pressed=true]{background:var(--ink);color:#8e1a20}
+#roll{width:100%;height:clamp(112px,19vh,160px);border:0;border-radius:30px;background:var(--ink);color:#8e1a20;font-size:clamp(40px,11vw,56px);font-weight:800;letter-spacing:.01em;box-shadow:0 9px 0 rgba(0,0,0,.28);margin-bottom:64px;transition:transform .08s,box-shadow .08s}
+#roll:active{transform:translateY(6px);box-shadow:0 3px 0 rgba(0,0,0,.28)}
+@media (max-height:520px){h1{font-size:24px}#table{padding:12px 0 24px}#total{font-size:48px}#ctl{margin-top:12px;grid-template-columns:auto minmax(0,1fr);align-items:center}#seg button{padding:0 14px}#roll{height:76px;font-size:32px}}
+</style>
+<div id="ctl">
+<div id="seg" role="group" aria-label="Number of dice"><button id="n1" type="button" aria-pressed="false">1 die</button><button id="n2" type="button" aria-pressed="true">2 dice</button></div>
+<button id="roll" type="button">Roll</button>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const PIPS={1:[5],2:[3,7],3:[3,5,7],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
+const KEY='dice-roller-v1';
+const table=$('table'),rollBtn=$('roll'),total=$('total'),hl=$('hl'),hlab=$('hlab');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+let st={n:2,vals:[3,4],hist:[],shown:true},busy=false;
+
+table.innerHTML=[0,1].map(i=>`<div class="slot" id="s${i}"><div class="shadow"></div><div class="die"></div></div>`).join('');
+const dice=[0,1].map(i=>({slot:$('s'+i),el:$('s'+i).querySelector('.die'),v:0,rest:0}));
+
+// Fair 1-6 from the browser's crypto RNG (rejection sampling avoids modulo bias)
+const r6=()=>{const a=new Uint32Array(1);do crypto.getRandomValues(a);while(a[0]>=4294967292);return a[0]%6+1};
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const tilt=()=>Math.round((Math.random()*2-1)*7);
+
+function setFace(i,v){
+  const d=dice[i];
+  if(d.v===v)return;
+  d.v=v;
+  d.el.className='die f'+v;
+  d.el.innerHTML=PIPS[v].map(p=>`<i class="pip" style="grid-area:${Math.ceil(p/3)}/${(p-1)%3+1}"></i>`).join('');
+}
+function setRest(i,deg){
+  const d=dice[i];
+  d.slot.style.setProperty('--from',d.rest+'deg');
+  d.rest=deg;
+  d.slot.style.setProperty('--rest',deg+'deg');
+}
+// Swap faces quickly, slowing down, then land on the real result
+function flicker(i,end,final){
+  let delay=40;
+  const step=()=>{
+    if(performance.now()+delay>=end){setFace(i,final);return}
+    let n;do n=1+Math.floor(Math.random()*6);while(n===dice[i].v);
+    setFace(i,n);
+    setTimeout(step,delay);
+    delay=Math.min(delay*1.15,160);
+  };
+  step();
+}
+
+function show(){
+  total.textContent=st.shown?sum(st.vals.slice(0,st.n)):'–';
+  hl.innerHTML=st.hist.slice(0,8).map(x=>`<span>${x}</span>`).join('');
+  hlab.hidden=!st.hist.length;
+}
+
+function layout(){
+  table.classList.toggle('one',st.n===1);
+  dice[1].slot.hidden=st.n===1;
+  $('n1').setAttribute('aria-pressed',st.n===1);
+  $('n2').setAttribute('aria-pressed',st.n===2);
+}
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+
+function setN(n){
+  if(busy||n===st.n)return;
+  st.n=n;st.shown=false;
+  layout();show();save();
+}
+
+function roll(){
+  if(busy)return;
+  busy=true;
+  const v=st.vals.map((x,i)=>i<st.n?r6():x);
+  let wait=0;
+  if(reduce.matches){
+    for(let i=0;i<st.n;i++)setFace(i,v[i]);
+  }else{
+    document.body.classList.add('rolling');
+    rollBtn.textContent='Rolling…';
+    const now=performance.now();
+    for(let i=0;i<st.n;i++){
+      const t=Math.round(800+i*130+Math.random()*120),s=dice[i].slot;
+      wait=Math.max(wait,t);
+      s.style.setProperty('--t',t+'ms');
+      s.style.setProperty('--spin',(Math.random()<.5?-1:1)*(Math.random()<.5?360:720)+'deg');
+      setRest(i,tilt());
+      s.classList.remove('go');s.offsetWidth;s.classList.add('go');
+      flicker(i,now+t*.78,v[i]);
+    }
+  }
+  setTimeout(()=>{
+    for(let i=0;i<st.n;i++)setFace(i,v[i]);
+    st.vals=v;st.shown=true;
+    st.hist=[sum(v.slice(0,st.n)),...st.hist].slice(0,12);
+    document.body.classList.remove('rolling');
+    rollBtn.textContent='Roll';
+    busy=false;
+    show();save();
+    try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}
+  },wait+30);
+}
+
+function clean(d){
+  if(!d||typeof d!=='object')return null;
+  const ok=x=>Number.isInteger(x)&&x>=1&&x<=6;
+  if(!Array.isArray(d.vals)||d.vals.length!==2||!d.vals.every(ok))return null;
+  const hist=(Array.isArray(d.hist)?d.hist:[])
+    .map(h=>Array.isArray(h)&&h.length&&h.length<=2&&h.every(ok)?sum(h):h)
+    .filter(h=>Number.isInteger(h)&&h>=1&&h<=12).slice(0,12);
+  return {n:d.n===1?1:2,vals:d.vals.slice(),hist,shown:d.shown!==false};
+}
+
+function start(data){
+  let saved=null;
+  try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  const s=clean(data)||clean(saved);
+  if(s)st=s;
+  else{st.vals=[r6(),r6()];st.hist=[sum(st.vals)]}
+  layout();
+  st.vals.forEach((v,i)=>{setFace(i,v);setRest(i,tilt())});
+  show();
+  window.claude?.hot?.snapshot?.(()=>st);
+}
+
+rollBtn.addEventListener('click',roll);
+table.addEventListener('click',roll);
+$('n1').addEventListener('click',()=>setN(1));
+$('n2').addEventListener('click',()=>setN(2));
+addEventListener('keydown',e=>{
+  if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='1'||e.key==='2'){setN(+e.key);return}
+  if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();roll()}
+});
+
+const h=window.claude?.hot;
+h?.ready?h.ready(start):start(h?.data??{});
+}
+</script>
+</body>
+</html>
