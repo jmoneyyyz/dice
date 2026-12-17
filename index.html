@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dice roller</title>
-<meta name="claude:search" content="A mobile-friendly virtual dice roller. Tap Roll or the dice to throw one or two six-sided dice, which spin, bounce and flicker through faces before landing and showing just the total. Flat 2D ivory dice on a red felt table, a small line of recent totals, and a 1 or 2 dice switch above an extra-large full-width Roll button. Also known as a dice simulator or random die app for board games.">
+<meta name="claude:search" content="A mobile-friendly virtual dice roller. Tap Roll or the dice to throw one or two six-sided dice, which spin, bounce and flicker through faces before landing and showing just the total. Flat 2D ivory dice on a red felt table, a small line of recent totals, a Show total switch that hides the total and history, and a 1 or 2 dice switch above an extra-large full-width Roll button. Also known as a dice simulator or random die app for board games.">
 <meta name="theme-color" content="#8e1a20">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -26,9 +26,16 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 <style>
 #app{height:100%;min-height:420px;max-width:620px;margin:0 auto;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 h1{margin:0;font-size:32px;font-weight:800;line-height:1.05;letter-spacing:-.01em}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sw{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;font-weight:500;color:var(--soft);cursor:pointer;white-space:nowrap}
+.sw input{appearance:none;-webkit-appearance:none;flex:none;margin:0;width:48px;height:28px;border-radius:999px;background:rgba(0,0,0,.3);position:relative;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--soft);transition:transform .15s}
+.sw input:checked{background:var(--ink)}
+.sw input:checked::after{transform:translateX(20px);background:#8e1a20}
+.sw input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 </style>
 <main id="app">
-<h1>Dice roller</h1>
+<header><h1>Dice roller</h1><label class="sw" for="showTotal">Show total<input type="checkbox" id="showTotal" role="switch" checked></label></header>
 
 <style>
 #table{flex:1;display:flex;align-items:center;justify-content:center;gap:clamp(28px,10vw,64px);cursor:pointer;--s:min(34vw,27vh,170px);padding:24px 0 36px}
@@ -47,6 +54,7 @@ h1{margin:0;font-size:32px;font-weight:800;line-height:1.05;letter-spacing:-.01e
 
 <style>
 #out{text-align:center}
+#out[hidden]{display:none}
 #total{font-size:clamp(64px,18vw,96px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;transition:opacity .2s}
 .rolling #total{opacity:.25}
 #hist{display:flex;justify-content:center;align-items:baseline;gap:10px;min-height:22px;margin-top:8px;font-size:15px;color:var(--soft);white-space:nowrap;overflow:hidden}
@@ -79,7 +87,7 @@ const PIPS={1:[5],2:[3,7],3:[3,5,7],4:[1,3,7,9],5:[1,3,5,7,9],6:[1,3,4,6,7,9]};
 const KEY='dice-roller-v1';
 const table=$('table'),rollBtn=$('roll'),total=$('total'),hl=$('hl'),hlab=$('hlab');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-let st={n:2,vals:[3,4],hist:[],shown:true},busy=false;
+let st={n:2,vals:[3,4],hist:[],shown:true,total:true},busy=false;
 
 table.innerHTML=[0,1].map(i=>`<div class="slot" id="s${i}"><div class="shadow"></div><div class="die"></div></div>`).join('');
 const dice=[0,1].map(i=>({slot:$('s'+i),el:$('s'+i).querySelector('.die'),v:0,rest:0}));
@@ -122,6 +130,8 @@ function show(){
 }
 
 function layout(){
+  $('out').hidden=!st.total;
+  $('showTotal').checked=st.total;
   table.classList.toggle('one',st.n===1);
   dice[1].slot.hidden=st.n===1;
   $('n1').setAttribute('aria-pressed',st.n===1);
@@ -176,7 +186,7 @@ function clean(d){
   const hist=(Array.isArray(d.hist)?d.hist:[])
     .map(h=>Array.isArray(h)&&h.length&&h.length<=2&&h.every(ok)?sum(h):h)
     .filter(h=>Number.isInteger(h)&&h>=1&&h<=12).slice(0,12);
-  return {n:d.n===1?1:2,vals:d.vals.slice(),hist,shown:d.shown!==false};
+  return {n:d.n===1?1:2,vals:d.vals.slice(),hist,shown:d.shown!==false,total:d.total!==false};
 }
 
 function start(data){
@@ -195,10 +205,11 @@ rollBtn.addEventListener('click',roll);
 table.addEventListener('click',roll);
 $('n1').addEventListener('click',()=>setN(1));
 $('n2').addEventListener('click',()=>setN(2));
+$('showTotal').addEventListener('change',e=>{st.total=e.target.checked;layout();save()});
 addEventListener('keydown',e=>{
   if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key==='1'||e.key==='2'){setN(+e.key);return}
-  if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();roll()}
+  if(e.key===' '&&!/^(BUTTON|INPUT)$/.test(e.target.tagName)){e.preventDefault();roll()}
 });
 
 const h=window.claude?.hot;
